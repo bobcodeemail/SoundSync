@@ -35,7 +35,12 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/soundsync-release.p12
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > raw.p12
+          ALIAS=$(keytool -list -keystore raw.p12 -storetype PKCS12 -storepass soundsync | grep PrivateKeyEntry | head -n 1 | cut -d',' -f1)
+          keytool -importkeystore \
+            -srckeystore raw.p12 -srcstoretype PKCS12 -srcstorepass soundsync -srcalias "$ALIAS" \
+            -destkeystore android/app/soundsync-release.p12 -deststoretype PKCS12 -deststorepass soundsync -destalias soundsync -noprompt
+          rm -f raw.p12
 
       - name: Build Signed SoundSync.apk
         working-directory: android
