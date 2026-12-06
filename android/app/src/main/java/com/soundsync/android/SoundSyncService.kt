@@ -62,15 +62,20 @@ class SoundSyncService : Service() {
 
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .pingInterval(20, TimeUnit.SECONDS)
         .build()
 
     private var webSocket: WebSocket? = null
     private var audioTrack: AudioTrack? = null
     private var audioThread: Thread? = null
     private val running = AtomicBoolean(false)
+    private val userStopped = AtomicBoolean(false)
     private var wakeLock: PowerManager.WakeLock? = null
     private var speakerName: String = "Android Speaker"
+    private var lastIp: String = ""
+    private var lastPort: Int = 8765
+    private val reconnectHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -83,14 +88,20 @@ class SoundSyncService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                userStopped.set(true)
+                reconnectHandler.removeCallbacksAndMessages(null)
                 stopStreaming()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                userStopped.set(false)
+                reconnectHandler.removeCallbacksAndMessages(null)
                 val ip = intent.getStringExtra(EXTRA_IP)?.trim().orEmpty()
                 val port = intent.getIntExtra(EXTRA_PORT, 8765)
+                lastIp = ip
+                lastPort = port
                 speakerName = intent.getStringExtra(EXTRA_NAME)?.trim().takeUnless { it.isNullOrEmpty() }
                     ?: "Android Speaker"
 
@@ -146,12 +157,24 @@ class SoundSyncService : Service() {
             override fun onClosing(ws: WebSocket, code: Int, reason: String) {
                 ws.close(1000, null)
                 updateStatus(false, "Disconnected from PC.")
+                scheduleReconnectIfNeeded()
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                updateStatus(false, "Connection failed: ${t.message ?: "Check PC IP & Wi-Fi"}")
+                updateStatus(false, "Reconnecting... (${t.message ?: "Wi-Fi drop"})")
+                scheduleReconnectIfNeeded()
             }
         })
+    }
+
+    private fun scheduleReconnectIfNeeded() {
+        if (userStopped.get() || lastIp.isEmpty()) return
+        reconnectHandler.removeCallbacksAndMessages(null)
+        reconnectHandler.postDelayed({
+            if (!userStopped.get() && !isConnected) {
+                startStreaming(lastIp, lastPort)
+            }
+        }, 2000)
     }
 
     private fun startAudioTrackThread() {

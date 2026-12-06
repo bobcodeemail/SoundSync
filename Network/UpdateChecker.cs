@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
-using System.Text.Json;
 
 namespace SoundSync.Network;
 
@@ -22,16 +21,16 @@ public static class UpdateChecker
 {
     public const string RepoOwner = "bobcodeemail";
     public const string RepoName = "SoundSync";
-    private static readonly string LatestReleaseApiUrl =
-        $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
+    private static readonly string LatestReleaseWebUrl =
+        $"https://github.com/{RepoOwner}/{RepoName}/releases/latest";
 
     private static readonly HttpClient Http = CreateHttpClient();
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("SoundSync-Updater/1.0");
-        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        var handler = new HttpClientHandler { AllowAutoRedirect = true };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) SoundSync");
         return client;
     }
 
@@ -48,8 +47,16 @@ public static class UpdateChecker
 
         try
         {
-            using var resp = await Http.GetAsync(LatestReleaseApiUrl);
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            // Uses GitHub's public web redirect (/releases/latest -> /releases/tag/vX.Y.Z)
+            // which has NO GitHub REST API 60/hr rate limit (never returns HTTP 403).
+            using var req = new HttpRequestMessage(HttpMethod.Head, LatestReleaseWebUrl);
+            using var resp = await Http.SendAsync(req);
+
+            string finalUrl = resp.RequestMessage?.RequestUri?.ToString() ?? LatestReleaseWebUrl;
+            const string tagMarker = "/releases/tag/";
+            int idx = finalUrl.IndexOf(tagMarker, StringComparison.OrdinalIgnoreCase);
+
+            if (idx < 0)
             {
                 return new UpdateCheckResult
                 {
@@ -57,53 +64,33 @@ public static class UpdateChecker
                     IsUpdateAvailable = false,
                     CurrentVersion = currentStr,
                     LatestVersion = currentStr,
-                    Message = $"You're on v{currentStr} (no GitHub releases published yet)."
+                    ReleaseUrl = LatestReleaseWebUrl,
+                    Message = $"You're on v{currentStr} (no newer GitHub release found)."
                 };
             }
 
-            resp.EnsureSuccessStatusCode();
-            string json = await resp.Content.ReadAsStringAsync();
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
+            string rawTag = finalUrl[(idx + tagMarker.Length)..].Split('?', '#')[0].Trim();
+            string cleanTag = rawTag.TrimStart('v', 'V');
 
-            string tag = root.TryGetProperty("tag_name", out var tagEl) ? (tagEl.GetString() ?? "v1.0.0") : "v1.0.0";
-            string htmlUrl = root.TryGetProperty("html_url", out var urlEl)
-                ? (urlEl.GetString() ?? $"https://github.com/{RepoOwner}/{RepoName}/releases")
-                : $"https://github.com/{RepoOwner}/{RepoName}/releases";
-            string notes = root.TryGetProperty("body", out var bodyEl) ? (bodyEl.GetString() ?? "") : "";
-
-            string? exeUrl = null;
-            if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var asset in assetsEl.EnumerateArray())
-                {
-                    string name = asset.TryGetProperty("name", out var nEl) ? (nEl.GetString() ?? "") : "";
-                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                        asset.TryGetProperty("browser_download_url", out var dEl))
-                    {
-                        exeUrl = dEl.GetString();
-                        break;
-                    }
-                }
-            }
-
-            string cleanTag = tag.Trim().TrimStart('v', 'V');
             bool parsed = Version.TryParse(cleanTag, out var latest);
             if (!parsed || latest == null) latest = current;
             latest = new Version(latest.Major, latest.Minor, Math.Max(0, latest.Build));
 
             bool hasUpdate = latest > current;
+            string latestStr = $"{latest.Major}.{latest.Minor}.{latest.Build}";
+            string exeUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{rawTag}/SoundSync.exe";
+
             return new UpdateCheckResult
             {
                 Success = true,
                 IsUpdateAvailable = hasUpdate,
                 CurrentVersion = currentStr,
-                LatestVersion = $"{latest.Major}.{latest.Minor}.{latest.Build}",
-                ReleaseUrl = htmlUrl,
+                LatestVersion = latestStr,
+                ReleaseUrl = finalUrl,
                 ExeDownloadUrl = exeUrl,
-                ReleaseNotes = notes,
+                ReleaseNotes = $"Release {rawTag} is ready on GitHub.",
                 Message = hasUpdate
-                    ? $"Update available: v{latest.Major}.{latest.Minor}.{latest.Build} (current: v{currentStr})"
+                    ? $"Update available: v{latestStr} (current: v{currentStr})"
                     : $"SoundSync is up to date (v{currentStr})."
             };
         }
@@ -118,9 +105,6 @@ public static class UpdateChecker
         }
     }
 
-    /// <summary>
-    /// Downloads the new SoundSync.exe next to the current executable as SoundSync_vX.Y.Z.exe and launches it.
-    /// </summary>
     public static async Task<string> DownloadAndLaunchUpdateAsync(string downloadUrl, string version)
     {
         string currentDir = AppContext.BaseDirectory;

@@ -581,7 +581,16 @@ public sealed class WifiAudioServer : IDisposable
                 }
 
                 if (opcode == 0x08) break; // Close
-                if (opcode == 0x01 && payload.Length > 0) // Text JSON
+                if (opcode == 0x09) // Ping -> reply with Pong (0x8A) so OkHttp/mobile clients never time out!
+                {
+                    int pLen = Math.Min(payload.Length, 125);
+                    var pong = new byte[2 + pLen];
+                    pong[0] = 0x8A;
+                    pong[1] = (byte)pLen;
+                    if (pLen > 0) Buffer.BlockCopy(payload, 0, pong, 2, pLen);
+                    TryEnqueueControl(pong);
+                }
+                else if (opcode == 0x01 && payload.Length > 0) // Text JSON
                 {
                     string json = Encoding.UTF8.GetString(payload);
                     _onTextMessage(_info, json);

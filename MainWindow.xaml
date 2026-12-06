@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:SoundSync.ViewModels"
         Title="SoundSync — Multi-Speaker Pseudo-Surround &amp; EQ"
+        Icon="Assets/app_icon.ico"
         Width="940"
         Height="780"
         MinWidth="820"

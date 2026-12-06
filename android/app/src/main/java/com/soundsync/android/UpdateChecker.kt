@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -23,65 +22,57 @@ data class UpdateResult(
 object UpdateChecker {
     private const val REPO_OWNER = "bobcodeemail"
     private const val REPO_NAME = "SoundSync"
-    private const val API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
+    private const val LATEST_WEB_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/latest"
 
     private val client = OkHttpClient.Builder()
+        .followRedirects(true)
+        .followSslRedirects(true)
         .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
     fun checkForUpdate(): UpdateResult {
         val current = BuildConfig.VERSION_NAME
         return try {
+            // Uses GitHub's public web redirect (/releases/latest -> /releases/tag/vX.Y.Z)
+            // so it NEVER hits api.github.com's 60/hr HTTP 403 rate limit!
             val req = Request.Builder()
-                .url(API_URL)
-                .header("User-Agent", "SoundSync-Android/$current")
-                .header("Accept", "application/vnd.github+json")
+                .url(LATEST_WEB_URL)
+                .head()
+                .header("User-Agent", "Mozilla/5.0 (Android) SoundSync/$current")
                 .build()
 
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
+                val finalUrl = resp.request.url.toString()
+                val marker = "/releases/tag/"
+                val idx = finalUrl.indexOf(marker, ignoreCase = true)
+
+                if (idx < 0) {
                     return UpdateResult(
-                        false, false, current, current, null,
-                        "https://github.com/$REPO_OWNER/$REPO_NAME/releases", "",
-                        "Update check failed (HTTP ${resp.code})."
+                        true, false, current, current, null, LATEST_WEB_URL, "",
+                        "You're on v$current (no newer GitHub release found)."
                     )
                 }
 
-                val root = JSONObject(resp.body?.string().orEmpty())
-                val tag = root.optString("tag_name", "v$current").trim().removePrefix("v").removePrefix("V")
-                val htmlUrl = root.optString("html_url", "https://github.com/$REPO_OWNER/$REPO_NAME/releases")
-                val notes = root.optString("body", "")
+                val rawTag = finalUrl.substring(idx + marker.length).substringBefore('?').substringBefore('#').trim()
+                val cleanTag = rawTag.removePrefix("v").removePrefix("V")
+                val apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$rawTag/SoundSync.apk"
+                val newer = isVersionNewer(cleanTag, current)
 
-                var apkUrl: String? = null
-                val assets = root.optJSONArray("assets")
-                if (assets != null) {
-                    for (i in 0 until assets.length()) {
-                        val a = assets.getJSONObject(i)
-                        val name = a.optString("name", "")
-                        if (name.endsWith(".apk", ignoreCase = true)) {
-                            apkUrl = a.optString("browser_download_url", null)
-                            break
-                        }
-                    }
-                }
-
-                val newer = isVersionNewer(tag, current)
                 UpdateResult(
                     success = true,
                     updateAvailable = newer,
                     currentVersion = current,
-                    latestVersion = tag,
+                    latestVersion = cleanTag,
                     apkDownloadUrl = apkUrl,
-                    releaseUrl = htmlUrl,
-                    releaseNotes = notes,
-                    message = if (newer) "Update available: v$tag (current: v$current)" else "SoundSync is up to date (v$current)."
+                    releaseUrl = finalUrl,
+                    releaseNotes = "Release $rawTag is ready on GitHub.",
+                    message = if (newer) "Update available: v$cleanTag (current: v$current)" else "SoundSync is up to date (v$current)."
                 )
             }
         } catch (e: Exception) {
             UpdateResult(
-                false, false, current, current, null,
-                "https://github.com/$REPO_OWNER/$REPO_NAME/releases", "",
+                false, false, current, current, null, LATEST_WEB_URL, "",
                 "Update check failed: ${e.message}"
             )
         }
@@ -90,7 +81,7 @@ object UpdateChecker {
     fun downloadAndInstallApk(context: Context, apkUrl: String, version: String) {
         val req = Request.Builder()
             .url(apkUrl)
-            .header("User-Agent", "SoundSync-Android/${BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "Mozilla/5.0 (Android) SoundSync/${BuildConfig.VERSION_NAME}")
             .build()
 
         val apkFile = File(context.cacheDir, "SoundSync_v$version.apk")
