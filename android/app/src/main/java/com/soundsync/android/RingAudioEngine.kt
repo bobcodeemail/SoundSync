@@ -92,6 +92,7 @@ class StereoBiquad {
 }
 
 class RingAudioEngine(private val outSampleRate: Int = 48000) {
+    private val baseJitterMs = 45.0
     private val capacity = 48000 * 3
     private val ringL = FloatArray(capacity)
     private val ringR = FloatArray(capacity)
@@ -101,7 +102,7 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
     private var readPos = 0.0
     private var srcSampleRate = 48000
     private var smoothedErrorMs = 0.0
-    private var isPrimed = false
+    private var hasStarted = false
     private var fadeEnv = 0f
 
     private val bassFilter = StereoBiquad()
@@ -123,7 +124,7 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
             writeFrame = 0L
             readPos = 0.0
             smoothedErrorMs = 0.0
-            isPrimed = false
+            hasStarted = false
             fadeEnv = 0f
             peakLevel = 0f
         }
@@ -140,8 +141,8 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
     fun applyDelayImmediate(newDelayMs: Int) {
         delayMs = newDelayMs.coerceIn(0, 500)
         synchronized(lock) {
-            if (!isPrimed) return
-            val targetLag = ((delayMs + 160.0) * srcSampleRate) / 1000.0
+            if (!hasStarted) return
+            val targetLag = ((delayMs + baseJitterMs) * srcSampleRate) / 1000.0
             if (writeFrame >= targetLag) {
                 readPos = writeFrame - targetLag
                 smoothedErrorMs = 0.0
@@ -172,8 +173,8 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
             var offset = 8
             val inv = 1f / 32768f
             for (i in 0 until frames) {
-                val l16 = ((data[offset].toInt() and 0xFF) or (data[offset + 1].toInt() shl 8)).toShort()
-                val r16 = ((data[offset + 2].toInt() and 0xFF) or (data[offset + 3].toInt() shl 8)).toShort()
+                val l16 = ((data[offset].toInt() and 0xFF) or ((data[offset + 1].toInt() and 0xFF) shl 8)).toShort()
+                val r16 = ((data[offset + 2].toInt() and 0xFF) or ((data[offset + 3].toInt() and 0xFF) shl 8)).toShort()
                 offset += 4
                 val idx = (writeFrame % capacity).toInt()
                 ringL[idx] = l16 * inv
@@ -182,7 +183,7 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
             }
             val maxLag = capacity - 4096
             if (writeFrame - readPos > maxLag) {
-                val targetLag = ((delayMs + 160.0) * srcSampleRate) / 1000.0
+                val targetLag = ((delayMs + baseJitterMs) * srcSampleRate) / 1000.0
                 readPos = writeFrame - targetLag
                 smoothedErrorMs = 0.0
                 fadeEnv = 0f
@@ -196,12 +197,14 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
         var localPeak = 0f
 
         synchronized(lock) {
-            val targetLag = ((delayMs + 160.0) * srcSampleRate) / 1000.0
+            val targetLag = ((delayMs + baseJitterMs) * srcSampleRate) / 1000.0
             val buffered = writeFrame - readPos
 
-            if (!isPrimed) {
+            // Only prime ONCE at initial stream start (never stall for 160ms on momentary Wi-Fi dips!)
+            if (!hasStarted) {
                 if (buffered >= targetLag) {
-                    isPrimed = true
+                    hasStarted = true
+                    readPos = writeFrame - targetLag
                     fadeEnv = 0f
                 } else {
                     for (i in 0 until frameCount * 2) outBuf[i] = 0
@@ -212,7 +215,7 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
             }
 
             val errorMs = ((buffered - targetLag) * 1000.0) / srcSampleRate
-            if (abs(errorMs) > 260.0 && buffered >= targetLag) {
+            if (abs(errorMs) > 220.0 && buffered >= targetLag) {
                 readPos = writeFrame - targetLag
                 smoothedErrorMs = 0.0
                 fadeEnv = 0f
@@ -256,13 +259,13 @@ class RingAudioEngine(private val outSampleRate: Int = 48000) {
                     sL = trebleFilter.processL(midFilter.processL(bassFilter.processL(sL)))
                     sR = trebleFilter.processR(midFilter.processR(bassFilter.processR(sR)))
 
-                    if (fadeEnv < 1f) fadeEnv = min(1f, fadeEnv + 0.002f)
+                    if (fadeEnv < 1f) fadeEnv = min(1f, fadeEnv + 0.005f)
                     val g = desiredGain * fadeEnv
                     sL *= g
                     sR *= g
                 } else {
-                    isPrimed = false
-                    fadeEnv = 0f
+                    // Gently fade down on brief empty frame without resetting hasStarted
+                    fadeEnv = max(0f, fadeEnv - 0.02f)
                 }
 
                 if (pingSamplesRemaining > 0) {

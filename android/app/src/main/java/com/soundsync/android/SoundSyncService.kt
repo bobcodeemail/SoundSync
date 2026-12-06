@@ -174,7 +174,8 @@ class SoundSyncService : Service() {
                     .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minBuf * 2, 48000 * 4 / 10)) // ~100ms native AudioTrack buffer
+            .setBufferSizeInBytes(maxOf(minBuf, 48000 * 4 / 50)) // Minimal ~20-30ms hardware buffer
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
 
@@ -183,12 +184,12 @@ class SoundSyncService : Service() {
 
         audioThread = Thread {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            val chunkFrames = 960 // 20ms
+            val chunkFrames = 480 // 10ms chunks for tight, smooth streaming
             val pcmBuf = ShortArray(chunkFrames * 2)
             while (running.get()) {
                 engine.readPcm16(pcmBuf, chunkFrames)
                 try {
-                    track.write(pcmBuf, 0, pcmBuf.size)
+                    track.write(pcmBuf, 0, pcmBuf.size, AudioTrack.WRITE_BLOCKING)
                 } catch (_: Exception) {
                     break
                 }
