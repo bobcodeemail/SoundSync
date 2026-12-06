@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>SoundSync</AssemblyName>
+    <RootNamespace>SoundSync</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>SoundSync - Multi-Speaker Audio Router</Product>
+    <Description>Link multiple Bluetooth and wired speakers together with per-speaker sync delay and pseudo-surround routing.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+</Project>

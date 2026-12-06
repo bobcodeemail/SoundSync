@@ -1,0 +1,689 @@
+<Window x:Class="SoundSync.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SoundSync.ViewModels"
+        Title="SoundSync — Multi-Speaker Pseudo-Surround &amp; EQ"
+        Width="940"
+        Height="780"
+        MinWidth="820"
+        MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgDeep}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Sleek Pill TabItem Style -->
+        <Style x:Key="DarkTabItem" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd"
+                                Background="#121621"
+                                BorderBrush="#232A3E"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                Padding="16,8"
+                                Margin="0,0,8,0">
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentPrimary}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentPrimary}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- HEADER BAR -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="SoundSync"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimary}"/>
+                    <Border Background="#1E2538"
+                            BorderBrush="#2E3650"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8,2"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="SURROUND &amp; EQ STUDIO"
+                                   FontSize="10"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource AccentTeal}"/>
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="{Binding StatusText}"
+                           FontSize="12"
+                           Foreground="{StaticResource TextSecondary}"
+                           Margin="0,4,0,0"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Updates"
+                        ToolTip="Check GitHub for a newer version of SoundSync"
+                        Style="{StaticResource ModernButton}"
+                        Click="OnCheckUpdatesClick"
+                        Margin="0,0,6,0"
+                        Padding="11,8"/>
+
+                <Button Content="Bluetooth"
+                        ToolTip="Open Windows Bluetooth &amp; Devices Settings"
+                        Style="{StaticResource ModernButton}"
+                        Click="OnOpenBluetoothSettingsClick"
+                        Margin="0,0,6,0"
+                        Padding="11,8"/>
+
+                <Button Content="Sound"
+                        ToolTip="Open Windows Sound Settings"
+                        Style="{StaticResource ModernButton}"
+                        Click="OnOpenSoundSettingsClick"
+                        Margin="0,0,6,0"
+                        Padding="11,8"/>
+
+                <Button Content="Refresh"
+                        Style="{StaticResource ModernButton}"
+                        Click="OnRefreshClick"
+                        Margin="0,0,6,0"
+                        Padding="11,8"/>
+
+                <Button Content="{Binding TestClickButtonText}"
+                        Click="OnTestClick"
+                        Margin="0,0,6,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTestClickActive}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource AccentAmber}"/>
+                                    <Setter Property="BorderBrush" Value="{StaticResource AccentAmber}"/>
+                                    <Setter Property="Foreground" Value="#111827"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <Button Content="{Binding StartStopButtonText}"
+                        Click="OnStartStopClick"
+                        MinWidth="124">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                            <Setter Property="Background" Value="{StaticResource AccentPrimary}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource AccentPrimary}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRouting}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource AccentDanger}"/>
+                                    <Setter Property="BorderBrush" Value="{StaticResource AccentDanger}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- AUDIO SOURCE CARD -->
+        <Border Grid.Row="1"
+                Background="{StaticResource BgCard}"
+                BorderBrush="{StaticResource BorderSubtle}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="16,12"
+                Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="150"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="AUDIO SOURCE"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextMuted}"/>
+                    <TextBlock Text="Capture From"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"/>
+                </StackPanel>
+
+                <ComboBox Grid.Column="1"
+                          Style="{StaticResource DarkComboBox}"
+                          ItemsSource="{Binding SourceDevices}"
+                          SelectedItem="{Binding SelectedSource}"
+                          VerticalAlignment="Center"
+                          Margin="0,0,14,0"/>
+
+                <!-- Media Transport Controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Button Content="⏮"
+                            ToolTip="Previous Track"
+                            Style="{StaticResource MiniButton}"
+                            Click="OnMediaPrevClick"
+                            FontSize="13"
+                            Padding="10,6"
+                            Margin="0,0,4,0"/>
+                    <Button Content="⏯"
+                            ToolTip="Play / Pause"
+                            Style="{StaticResource MiniButton}"
+                            Background="#1E2742"
+                            BorderBrush="#33436E"
+                            Click="OnMediaPlayPauseClick"
+                            FontSize="13"
+                            Padding="12,6"
+                            Margin="0,0,4,0"/>
+                    <Button Content="⏭"
+                            ToolTip="Next Track"
+                            Style="{StaticResource MiniButton}"
+                            Click="OnMediaNextClick"
+                            FontSize="13"
+                            Padding="10,6"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                    <TextBlock Text="INPUT LEVEL"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextMuted}"
+                               Margin="0,0,0,4"/>
+                    <ProgressBar Style="{StaticResource LevelMeterStyle}"
+                                 Value="{Binding SourcePeakLevel, Mode=OneWay}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- WI-FI WEB STREAMER BAR -->
+        <Border Grid.Row="2"
+                Background="{StaticResource BgCard}"
+                BorderBrush="{StaticResource BorderSubtle}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="16,12"
+                Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="WI-FI WEB STREAMER"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource AccentTeal}"/>
+                    <TextBlock Text="Phones &amp; Tablets"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBox Text="{Binding WifiUrl, Mode=OneWay}"
+                             IsReadOnly="True"
+                             Background="#12151E"
+                             Foreground="{StaticResource TextPrimary}"
+                             BorderBrush="{StaticResource BorderSubtle}"
+                             BorderThickness="1"
+                             Padding="10,6"
+                             FontSize="13"
+                             FontFamily="Consolas"
+                             MinWidth="245"
+                             VerticalContentAlignment="Center"/>
+                    <Button Content="Copy Link"
+                            Style="{StaticResource ModernButton}"
+                            IsEnabled="{Binding IsWifiServerRunning}"
+                            Click="OnCopyWifiUrlClick"
+                            Margin="8,0,0,0"
+                            Padding="10,6"/>
+                    <Border Background="#1B2A26"
+                            BorderBrush="#264D42"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8,4"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="{Binding WifiClientsBadgeText}"
+                                   FontSize="10"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource AccentTeal}"/>
+                    </Border>
+                </StackPanel>
+
+                <Button Grid.Column="2"
+                        Content="{Binding WifiServerButtonText}"
+                        Click="OnWifiServerClick"
+                        VerticalAlignment="Center"
+                        MinWidth="140">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                            <Setter Property="Background" Value="#1E3A5F"/>
+                            <Setter Property="BorderBrush" Value="#2E568A"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsWifiServerRunning}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource AccentDanger}"/>
+                                    <Setter Property="BorderBrush" Value="{StaticResource AccentDanger}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- MAIN TABBED WORKSPACE -->
+        <TabControl Grid.Row="3"
+                    Background="Transparent"
+                    BorderThickness="0">
+            <TabControl.Resources>
+                <Style TargetType="TabPanel">
+                    <Setter Property="Margin" Value="0,0,0,10"/>
+                </Style>
+            </TabControl.Resources>
+
+            <!-- TAB 1: SPEAKERS & CONNECTED WI-FI DEVICES -->
+            <TabItem Header="Speakers &amp; Connected Devices" Style="{StaticResource DarkTabItem}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- CONNECTED WI-FI DEVICES SECTION (CLEAN LIST) -->
+                        <StackPanel Visibility="{Binding HasWifiClients, Converter={StaticResource BoolToVis}}"
+                                    Margin="0,0,0,14">
+                            <TextBlock Text="CONNECTED WI-FI DEVICES"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource AccentTeal}"
+                                       Margin="2,0,0,8"/>
+
+                            <ItemsControl ItemsSource="{Binding WifiClients}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:WifiClientViewModel}">
+                                        <Border Background="#121A22"
+                                                BorderBrush="#22433B"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="14,11"
+                                                Margin="0,0,0,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Ellipse Width="8" Height="8" Fill="{StaticResource AccentTeal}" Margin="0,0,10,0"/>
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="13.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource TextPrimary}"
+                                                               VerticalAlignment="Center"/>
+                                                    <Border Background="#172A25" CornerRadius="5" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="LIVE WI-FI" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentTeal}"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding IpAddress}"
+                                                               FontSize="11.5"
+                                                               Foreground="{StaticResource TextMuted}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="10,0,0,0"/>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <Button Content="Ping / Identify"
+                                                            Style="{StaticResource MiniButton}"
+                                                            Tag="{Binding}"
+                                                            Click="OnPingWifiClientClick"
+                                                            Margin="0,0,6,0"
+                                                            Padding="10,5"/>
+                                                    <Button Content="Disconnect"
+                                                            Style="{StaticResource MiniButton}"
+                                                            Background="#331822"
+                                                            BorderBrush="#592638"
+                                                            Tag="{Binding}"
+                                                            Click="OnDisconnectWifiClientClick"
+                                                            Padding="10,5"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- PC SPEAKERS & OUTPUTS SECTION -->
+                        <TextBlock Text="PC SPEAKERS &amp; BLUETOOTH OUTPUTS"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource TextMuted}"
+                                   Margin="2,0,0,8"/>
+
+                        <ItemsControl ItemsSource="{Binding Speakers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SpeakerViewModel}">
+                                    <Border Background="{StaticResource BgCard}"
+                                            BorderBrush="{StaticResource BorderSubtle}"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="16,14"
+                                            Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <CheckBox Grid.Column="0"
+                                                          Style="{StaticResource ToggleSwitchStyle}"
+                                                          IsChecked="{Binding IsEnabled}"
+                                                          IsEnabled="{Binding CanRouteAsOutput}"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,14,0"/>
+
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding FriendlyName}"
+                                                                   FontSize="14"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource TextPrimary}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+
+                                                        <Border CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="#252B3D"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsBluetooth}" Value="True">
+                                                                            <Setter Property="Background" Value="#1E3A5F"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding BadgeText}" FontSize="10" FontWeight="Bold" Foreground="#60A5FA"/>
+                                                        </Border>
+
+                                                        <Border Background="#212636" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding SampleRateText}" FontSize="10" Foreground="{StaticResource TextSecondary}"/>
+                                                        </Border>
+
+                                                        <Border Background="#2D2347" CornerRadius="5" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                Visibility="{Binding IsSourceDevice, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="AUDIO SOURCE" FontSize="10" FontWeight="Bold" Foreground="#A78BFA"/>
+                                                        </Border>
+                                                    </StackPanel>
+
+                                                    <TextBlock Text="{Binding StatusNote}" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="Text" Value="">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+
+                                                <ProgressBar Grid.Column="2"
+                                                             Style="{StaticResource LevelMeterStyle}"
+                                                             Value="{Binding PeakLevel, Mode=OneWay}"
+                                                             VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid Grid.Row="1" IsEnabled="{Binding CanRouteAsOutput}">
+                                                <Grid.Style>
+                                                    <Style TargetType="Grid">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CanRouteAsOutput}" Value="False">
+                                                                <Setter Property="Opacity" Value="0.4"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Grid.Style>
+
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1.05*"/>
+                                                    <ColumnDefinition Width="0.85*"/>
+                                                    <ColumnDefinition Width="1.25*"/>
+                                                    <ColumnDefinition Width="185"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- Volume -->
+                                                <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                                    <Grid Margin="0,0,0,4">
+                                                        <TextBlock Text="VOLUME" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}"/>
+                                                        <TextBlock Text="{Binding VolumeDisplay}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                                    </Grid>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Slider Minimum="0" Maximum="150" Value="{Binding VolumePercent}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                        <Button Grid.Column="1" Content="{Binding MuteButtonText}" Tag="{Binding}" Click="OnMuteClick" MinWidth="50">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource MiniButton}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                                                            <Setter Property="Background" Value="{StaticResource AccentDanger}"/>
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource AccentDanger}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                    </Grid>
+                                                </StackPanel>
+
+                                                <!-- L/R Pan -->
+                                                <StackPanel Grid.Column="1" Margin="0,0,14,0">
+                                                    <Grid Margin="0,0,0,4">
+                                                        <TextBlock Text="BALANCE (L/R)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}"/>
+                                                        <TextBlock Text="{Binding PanDisplay}" FontSize="11" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Right"/>
+                                                    </Grid>
+                                                    <Slider Minimum="-100" Maximum="100" Value="{Binding PanPercent}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+
+                                                <!-- Sync Delay -->
+                                                <StackPanel Grid.Column="2" Margin="0,0,14,0">
+                                                    <Grid Margin="0,0,0,4">
+                                                        <TextBlock Text="SYNC DELAY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}"/>
+                                                        <TextBlock Text="{Binding DelayDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Right"/>
+                                                    </Grid>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button Grid.Column="0" Content="-5" Style="{StaticResource MiniButton}" Tag="{Binding}" Click="OnDelayMinusClick" Margin="0,0,5,0"/>
+                                                        <Slider Grid.Column="1" Minimum="0" Maximum="500" Value="{Binding DelayMs}" VerticalAlignment="Center"/>
+                                                        <Button Grid.Column="2" Content="+5" Style="{StaticResource MiniButton}" Tag="{Binding}" Click="OnDelayPlusClick" Margin="5,0,0,0"/>
+                                                    </Grid>
+                                                </StackPanel>
+
+                                                <!-- Channel Mode -->
+                                                <StackPanel Grid.Column="3">
+                                                    <TextBlock Text="CHANNEL / SURROUND" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                                    <ComboBox Style="{StaticResource DarkComboBox}"
+                                                              ItemsSource="{x:Static vm:SpeakerViewModel.AvailableChannelModes}"
+                                                              DisplayMemberPath="DisplayName"
+                                                              SelectedValuePath="Mode"
+                                                              SelectedValue="{Binding ChannelMode}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 2: MASTER 5-BAND GRAPHIC EQ & SPATIAL SOUND CONTROLS -->
+            <TabItem Header="EQ &amp; Sound Controls" Style="{StaticResource DarkTabItem}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- EQ Presets + Enable -->
+                        <Border Background="{StaticResource BgCard}"
+                                BorderBrush="{StaticResource BorderSubtle}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="18,16"
+                                Margin="0,0,0,14">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="0,0,0,16">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding EqEnabled}"
+                                                  Margin="0,0,12,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="5-Band Master Graphic EQ"
+                                                       FontSize="16"
+                                                       FontWeight="Bold"/>
+                                            <TextBlock Text="Shapes audio sent to all linked speakers and Wi-Fi devices in real time."
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource TextSecondary}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Content="Flat" Tag="Flat" Style="{StaticResource MiniButton}" Click="OnEqPresetClick" Margin="0,0,6,0" Padding="10,6"/>
+                                        <Button Content="Bass Boost" Tag="BassBoost" Style="{StaticResource MiniButton}" Click="OnEqPresetClick" Margin="0,0,6,0" Padding="10,6"/>
+                                        <Button Content="Surround Cinema" Tag="SurroundCinema" Style="{StaticResource MiniButton}" Click="OnEqPresetClick" Margin="0,0,6,0" Padding="10,6"/>
+                                        <Button Content="Vocal Clarity" Tag="VocalClarity" Style="{StaticResource MiniButton}" Click="OnEqPresetClick" Margin="0,0,6,0" Padding="10,6"/>
+                                        <Button Content="Party" Tag="Party" Style="{StaticResource MiniButton}" Click="OnEqPresetClick" Padding="10,6"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- 5 Vertical EQ Sliders -->
+                                <Grid Grid.Row="1" IsEnabled="{Binding EqEnabled}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Eq60Display}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                        <Slider Orientation="Vertical" Minimum="-12" Maximum="12" Height="155" Value="{Binding Eq60Hz}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="60 Hz" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Sub Bass" FontSize="10" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Eq230Display}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                        <Slider Orientation="Vertical" Minimum="-12" Maximum="12" Height="155" Value="{Binding Eq230Hz}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="230 Hz" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Warmth" FontSize="10" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Eq910Display}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                        <Slider Orientation="Vertical" Minimum="-12" Maximum="12" Height="155" Value="{Binding Eq910Hz}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="910 Hz" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Vocals / Mid" FontSize="10" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="3" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Eq3600Display}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                        <Slider Orientation="Vertical" Minimum="-12" Maximum="12" Height="155" Value="{Binding Eq3600Hz}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="3.6 kHz" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Presence" FontSize="10" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="4" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Eq12000Display}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                        <Slider Orientation="Vertical" Minimum="-12" Maximum="12" Height="155" Value="{Binding Eq12000Hz}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="12 kHz" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Air / Treble" FontSize="10" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Master Volume & Stereo Width Spatializer -->
+                        <Border Background="{StaticResource BgCard}"
+                                BorderBrush="{StaticResource BorderSubtle}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="18,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="MASTER OUTPUT VOLUME" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock Text="{Binding MasterVolumeDisplay}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider Minimum="0" Maximum="150" Value="{Binding MasterVolumePercent}"/>
+                                    <TextBlock Text="Controls overall loudness across all linked speakers &amp; Wi-Fi devices (soft-clipped above 100%)."
+                                               FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1">
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="STEREO WIDTH / SPATIALIZER" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock Text="{Binding StereoWidthDisplay}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentTeal}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider Minimum="0" Maximum="160" Value="{Binding StereoWidthPercent}"/>
+                                    <TextBlock Text="0% = Mono, 100% = Natural Stereo, 120–160% = Expanded Mid/Side soundstage for wider room surround."
+                                               FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>
