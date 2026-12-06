@@ -114,7 +114,7 @@ class SoundSyncService : Service() {
                 startStreaming(ip, port)
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun startStreaming(ip: String, port: Int) {
@@ -285,7 +285,18 @@ class SoundSyncService : Service() {
         nm.notify(NOTIF_ID, buildNotification(text))
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        userStopped.set(true)
+        reconnectHandler.removeCallbacksAndMessages(null)
+        stopStreaming()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        userStopped.set(true)
+        reconnectHandler.removeCallbacksAndMessages(null)
         stopStreaming()
         if (activeInstance == this) activeInstance = null
         super.onDestroy()
