@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SoundSync</AssemblyName>
     <RootNamespace>SoundSync</RootNamespace>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <ApplicationIcon>Assets\app_icon.ico</ApplicationIcon>
     <Product>SoundSync - Multi-Speaker Audio Router</Product>
     <Description>Link multiple Bluetooth and wired speakers together with per-speaker sync delay and pseudo-surround routing.</Description>
